@@ -8,7 +8,7 @@ and waits for its response before sending the next one.
 TCP is a byte stream without message boundaries, so every message is **one JSON
 object in one line, UTF-8, ended with `\n`**. JSON escapes the line breaks inside
 texts, so the delimiter can never appear in the content. A message can have at
-most 262,144 bytes (256 KiB), including the final `\n`.
+most 524,288 bytes (512 KiB), including the final `\n`.
 
 ## Request
 
@@ -29,7 +29,7 @@ most 262,144 bytes (256 KiB), including the final `\n`.
 | `status` | text | `ok` or `error` |
 | `data` | any | Result, or `null` |
 | `error` | object | `code` and `message`, or `null` |
-| `request_id` | integer | The one in the request, or `null` if it was unreadable |
+| `request_id` | integer | The one in the request, or `null` if the request was invalid or had none |
 
 ```json
 {"status": "ok", "data": {"id": 1, "name": "Max Verstappen", "nationality": "Netherlands", "number": 1}, "error": null, "request_id": 7}
@@ -51,6 +51,9 @@ Available for `driver`, `car`, `track`, `race`, `tyre` and `race_result`:
 | `<entity>.update` | `{"id": 1, "data": {...}}`, only the fields to change | The updated entity |
 | `<entity>.delete` | `{"id": 1}` | `null` |
 
+Deleting a track also deletes its races, and deleting a race or a driver also
+deletes its results (and the car of the driver). A tyre in use cannot be deleted.
+
 Text filters match part of the value; other filters must be equal. The maximum
 `page_size` is 50.
 
@@ -64,8 +67,8 @@ Only for race results:
 
 ## Entity fields
 
-`*` marks a required field. Integers go from 1 to 2147483647 and dates are
-`YYYY-MM-DD`. The server generates `id`.
+`*` marks a required field. Integers go from 1 to 2147483647 and dates use
+the ISO 8601 format, for example `2026-05-24`. The server generates `id`.
 
 | Entity | Fields |
 |---|---|
@@ -85,9 +88,9 @@ Only for race results:
 | `UNKNOWN_OPERATION` | The operation does not exist |
 | `VALIDATION_ERROR` | Missing, unknown or invalid fields |
 | `NOT_FOUND` | There is no entity with that id |
-| `CONFLICT` | Duplicated value, or a related entity prevents the change |
+| `CONFLICT` | Duplicated value, or a related entity is missing or still in use |
 | `INTERNAL_ERROR` | Unexpected failure; the details are only in the server log |
 
 The connection stays open after an error, except when a message is too long:
-the server answers `BAD_REQUEST` and disconnects, because it cannot know where
+the server tries to answer `BAD_REQUEST` and disconnects, because it cannot know where
 the next message starts.

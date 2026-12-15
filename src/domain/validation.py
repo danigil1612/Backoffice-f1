@@ -53,6 +53,8 @@ def parse_text(name: str, value: Any, max_length: int) -> str:
         raise ValidationError(f"{name} must be a non-empty text")
     if len(value) > max_length:
         raise ValidationError(f"{name} must have at most {max_length} characters")
+    if not value.isprintable():
+        raise ValidationError(f"{name} contains invalid characters")
     return value.strip()
 
 

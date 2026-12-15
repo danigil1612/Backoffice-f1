@@ -9,7 +9,7 @@ from typing import Any
 
 from domain.errors import BackOfficeError, BadRequestError
 
-MAX_MESSAGE_BYTES = 256 * 1024
+MAX_MESSAGE_BYTES = 512 * 1024
 DELIMITER = b"\n"
 
 

@@ -31,6 +31,7 @@ def test_points_can_be_zero():
         {"name": ""},
         {"name": None},
         {"name": "x" * 101},
+        {"name": "\ud800"},
         {"number": "14"},
         {"number": True},
         {"number": 0},

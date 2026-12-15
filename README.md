@@ -13,8 +13,9 @@ pip install -e ".[dev]"
 alembic upgrade head
 ```
 
-SQLite (`f1_test.db`) is used by default. Copy `.env.example` to `.env` to use
-PostgreSQL.
+SQLite (`f1_test.db`) is used by default. To use PostgreSQL, copy
+`.env.example` to `.env`, set `ENVIRONMENT=development` and fill in
+`DB_URL_DEVELOPMENT`.
 
 ## Run
 

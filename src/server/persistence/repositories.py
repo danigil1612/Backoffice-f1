@@ -120,7 +120,7 @@ class UnitOfWork:
         if isinstance(exc_value, IntegrityError):
             # The service layer must not depend on SQLAlchemy exceptions.
             raise ConflictError(
-                "The value already exists or a related entity prevents the change"
+                "Duplicated value, or a related entity is missing or still in use"
             ) from exc_value
 
     def commit(self) -> None:
