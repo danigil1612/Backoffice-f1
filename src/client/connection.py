@@ -8,6 +8,8 @@ from typing import Any, Self
 
 from protocol.messages import Request, decode_response, encode
 from protocol.stream import READER_LIMIT, MessageStream
+from security.credentials import Credentials
+from security.handshake import open_session
 
 
 class ServerError(Exception):
@@ -15,16 +17,22 @@ class ServerError(Exception):
 
 
 class ServerConnection:
-    def __init__(self, host: str, port: int) -> None:
+    def __init__(self, host: str, port: int, credentials: Credentials) -> None:
         self.host = host
         self.port = port
+        self.credentials = credentials
         self._request_ids = itertools.count(1)
 
     async def __aenter__(self) -> Self:
         reader, writer = await asyncio.open_connection(
             self.host, self.port, limit=READER_LIMIT
         )
-        self._stream = MessageStream(reader, writer)
+        stream = MessageStream(reader, writer)
+        try:
+            self._stream = await open_session(stream, self.credentials)
+        except BaseException:
+            await stream.close()  # __aexit__ is not called if __aenter__ fails
+            raise
         return self
 
     async def __aexit__(self, exc_type, exc_value, traceback) -> None:
