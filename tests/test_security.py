@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.serialization import (
 from cryptography.x509.oid import ExtendedKeyUsageOID
 
 from domain.errors import SecurityError
-from protocol.messages import Request, decode_response, encode
+from protocol.messages import Request, Response, decode_response, encode
 from security import credentials as credentials_module
 from security.credentials import Credentials, load_credentials, validate_certificate
 from security.handshake import accept_session, open_session
@@ -117,6 +117,31 @@ def test_client_certificate_cannot_impersonate_the_server(identities):
             streams, identities.client, identities.other_client
         )
         assert isinstance(client_result, SecurityError)
+
+    asyncio.run(scenario())
+
+
+def test_recorded_server_answer_cannot_be_used_again(identities):
+    async def scenario():
+        streams = create_streams()
+        await handshake(streams, identities.client, identities.server)
+        recorded_answer = streams.server.sent[0]
+
+        streams = create_streams()
+        await streams.server.write(recorded_answer)  # Fake server, without keys
+        with pytest.raises(SecurityError):
+            await open_session(streams.client, identities.client)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("error", ["x", {}])
+def test_malformed_server_error(identities, error):
+    async def scenario():
+        streams = create_streams()
+        await streams.server.write(encode(Response("error", error=error)))
+        with pytest.raises(SecurityError):
+            await open_session(streams.client, identities.client)
 
     asyncio.run(scenario())
 

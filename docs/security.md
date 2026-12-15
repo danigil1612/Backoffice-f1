@@ -12,7 +12,7 @@ sequenceDiagram
     participant C as Client
     participant S as Server
     C->>S: TCP connection
-    C->>S: session.open + client certificate
+    C->>S: session.open + client certificate + random challenge
     S->>S: Validate certificate with the CA
     alt Invalid certificate
         S-->>C: SECURITY_ERROR
@@ -20,7 +20,7 @@ sequenceDiagram
     else Valid certificate
         S->>S: Generate a random AES-256 key
         S->>S: Encrypt it with the client public key (RSA-OAEP)
-        S->>S: Sign the result with the server private key (RSA-PSS)
+        S->>S: Sign the client message and the encrypted key (RSA-PSS)
         S-->>C: Server certificate + encrypted key + signature
         C->>C: Validate certificate and signature
         C->>C: Decrypt the AES key with the client private key
@@ -32,6 +32,9 @@ sequenceDiagram
 A certificate is public, so showing it is not enough. The proof of identity is
 being able to decrypt the AES key, which needs the private key. Someone with a
 copied certificate cannot send any valid request.
+
+The server proves its identity with the signature. It covers the random challenge
+of the client, so a recorded answer from another session is rejected.
 
 ## Certificate validation
 
@@ -74,6 +77,7 @@ variable `BACKOFFICE_P12_PASSWORD` or, if it does not exist, typed by the user.
 - There is no certificate revocation: a certificate is valid until it expires.
 - There is no forward secrecy: whoever steals a client private key can decrypt
   recorded sessions of that client. Ephemeral Diffie-Hellman would prevent it.
+- The client has no time limit while it waits for the server.
 - Every authenticated client can use all the operations.
 - In a real product TLS would be the right choice. This protocol has an
   educational purpose.

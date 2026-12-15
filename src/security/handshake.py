@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import os
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -24,6 +25,7 @@ from security.credentials import Credentials, common_name, validate_certificate
 from security.secure_stream import SecureStream
 
 OPEN_SESSION = "session.open"
+CHALLENGE_BYTES = 32
 SERVER, CLIENT = "server", "client"
 
 ENCRYPTION_PADDING = padding.OAEP(
@@ -63,8 +65,12 @@ async def accept_session(
     encrypted_key = client_certificate.public_key().encrypt(
         session_key, ENCRYPTION_PADDING
     )
-    # The signature proves that the real server created this session key.
-    signature = credentials.key.sign(encrypted_key, SIGNATURE_PADDING, hashes.SHA256())
+    # The signature proves that the real server created this session key. It
+    # includes the client's message, which has a random challenge, so an old
+    # answer cannot be used again.
+    signature = credentials.key.sign(
+        line + encrypted_key, SIGNATURE_PADDING, hashes.SHA256()
+    )
     data = {
         "certificate": _to_pem(credentials),
         "encrypted_key": base64.b64encode(encrypted_key).decode(),
@@ -77,14 +83,16 @@ async def accept_session(
 
 async def open_session(stream: MessageStream, credentials: Credentials) -> SecureStream:
     """Client side. Return the encrypted stream."""
-    request = Request(OPEN_SESSION, {"certificate": _to_pem(credentials)})
-    await stream.write(encode(request))
+    challenge = os.urandom(CHALLENGE_BYTES).hex()
+    payload = {"certificate": _to_pem(credentials), "challenge": challenge}
+    sent_line = encode(Request(OPEN_SESSION, payload))
+    await stream.write(sent_line)
     line = await stream.read()
     if line is None:
         raise SecurityError("The server closed the connection")
     response = decode_response(line)
     if response.error is not None:
-        raise SecurityError(f"Rejected by the server: {response.error['message']}")
+        raise SecurityError(f"Rejected by the server: {response.error}")
 
     try:
         server_certificate = validate_certificate(
@@ -95,7 +103,7 @@ async def open_session(stream: MessageStream, credentials: Credentials) -> Secur
         encrypted_key = base64.b64decode(response.data["encrypted_key"])
         signature = base64.b64decode(response.data["signature"])
         server_certificate.public_key().verify(
-            signature, encrypted_key, SIGNATURE_PADDING, hashes.SHA256()
+            signature, sent_line + encrypted_key, SIGNATURE_PADDING, hashes.SHA256()
         )
         session_key = credentials.key.decrypt(encrypted_key, ENCRYPTION_PADDING)
     except (KeyError, TypeError, ValueError, InvalidSignature):

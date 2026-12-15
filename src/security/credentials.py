@@ -60,7 +60,7 @@ def validate_certificate(
         certificate = x509.load_pem_x509_certificate(pem.encode())
         certificate.verify_directly_issued_by(ca)
         usages = certificate.extensions.get_extension_for_class(x509.ExtendedKeyUsage)
-    except (ValueError, TypeError, InvalidSignature):
+    except (ValueError, TypeError, InvalidSignature, x509.InvalidVersion):
         raise SecurityError(
             "The certificate was not issued by the trusted CA"
         ) from None

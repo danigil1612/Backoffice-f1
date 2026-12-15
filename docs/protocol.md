@@ -73,7 +73,7 @@ Session establishment, only as the first message and without encryption:
 
 | Operation | Payload | Result |
 |---|---|---|
-| `session.open` | `{"certificate": "<PEM>"}` | `{"certificate": "<PEM>", "encrypted_key": "<base64>", "signature": "<base64>"}` |
+| `session.open` | `{"certificate": "<PEM>", "challenge": "<random hex>"}` | `{"certificate": "<PEM>", "encrypted_key": "<base64>", "signature": "<base64>"}` |
 
 ## Entity fields
 
@@ -102,6 +102,9 @@ the ISO 8601 format, for example `2026-05-24`. The server generates `id`.
 | `SECURITY_ERROR` | Authentication failed; the server disconnects |
 | `INTERNAL_ERROR` | Unexpected failure; the details are only in the server log |
 
-The connection stays open after an error, except when a message is too long:
+The connection is closed without an answer if an encrypted message was altered,
+repeated or not encrypted, and also after a failed session establishment.
+
+In any other case it stays open after an error, except when a message is too long:
 the server tries to answer `BAD_REQUEST` and disconnects, because it cannot know where
 the next message starts. A client that is idle for 10 minutes is disconnected too.

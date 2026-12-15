@@ -70,7 +70,7 @@ class TcpServer:
         try:
             async with asyncio.timeout(HANDSHAKE_TIMEOUT_SECONDS):
                 secure_stream, name = await accept_session(stream, self.credentials)
-            logger.info("Session opened: %s is %s", address, name)
+            logger.info("Certificate accepted: %s is %s", address, name)
             await self.answer_requests(secure_stream)
         except BackOfficeError as error:
             logger.warning("Client rejected: %s (%s)", address, error)
