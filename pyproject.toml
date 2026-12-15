@@ -1,18 +1,19 @@
 [project]
-name = "treballdani-app"
-version = "0.1.0"
-description = "Capa de persistència d'una aplicació back-office de Fórmula 1"
+name = "f1-back-office"
+version = "1.0.0"
+description = "Formula 1 back-office application"
 authors = [{ name = "Dani" }]
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "SQLAlchemy>=2.0",
     "alembic>=1.13",
     "python-dotenv>=1.0",
     "psycopg[binary]>=3.1",
-    "ipykernel>=6.0",
-    "notebook>=7.0",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
 
 [build-system]
 requires = ["setuptools>=61", "wheel"]
@@ -20,3 +21,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,40 +1,32 @@
-"""Configuració dels entorns de base de dades."""
+"""Database configuration read from environment variables."""
 
 from __future__ import annotations
 
 import os
+
 from dotenv import load_dotenv
 
 load_dotenv()
 
-ENVIRONMENT = os.getenv("ENVIRONMENT", "test").lower()
-_ENTORNS = {"test", "development", "production"}
-
-if ENVIRONMENT not in _ENTORNS:
-    raise ValueError(
-        "ENVIRONMENT ha de ser 'test', 'development' o 'production'. "
-        f"Valor rebut: {ENVIRONMENT!r}"
-    )
+DATABASE_VARIABLES = {
+    "test": "DB_URL_TEST",
+    "development": "DB_URL_DEVELOPMENT",
+    "production": "DB_URL_PRODUCTION",
+}
 
 
-def _obtenir_url_bbdd() -> str:
-    if ENVIRONMENT == "test":
-        return os.getenv("DB_URL_TEST", "sqlite:///./f1_test.db")
+def get_database_url() -> str:
+    environment = os.getenv("ENVIRONMENT", "test").lower()
+    if environment not in DATABASE_VARIABLES:
+        raise ValueError(f"ENVIRONMENT must be one of {list(DATABASE_VARIABLES)}")
 
-    variable = (
-        "DB_URL_DEVELOPMENT"
-        if ENVIRONMENT == "development"
-        else "DB_URL_PRODUCTION"
-    )
+    variable = DATABASE_VARIABLES[environment]
     url = os.getenv(variable)
-
-    if not url:
-        raise RuntimeError(
-            f"Falta la variable d'entorn {variable}. "
-            "Per development i production cal una URL de PostgreSQL."
-        )
-
-    return url
+    if url:
+        return url
+    if environment == "test":
+        return "sqlite:///./f1_test.db"
+    raise RuntimeError(f"Missing environment variable {variable}")
 
 
-DB_URL = _obtenir_url_bbdd()
+DB_URL = get_database_url()

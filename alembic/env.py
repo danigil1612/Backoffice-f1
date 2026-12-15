@@ -7,14 +7,14 @@ import sys
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-ARREL_PROJECTE = Path(__file__).resolve().parents[1]
-SRC = ARREL_PROJECTE / "src"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SRC = PROJECT_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from domain import models  # noqa: E402,F401
 from domain.config import DB_URL  # noqa: E402
 from domain.db import Base  # noqa: E402
-from domain import models  # noqa: F401,E402
 
 config = context.config
 config.set_main_option("sqlalchemy.url", DB_URL)

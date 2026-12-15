@@ -9,3 +9,6 @@ notebooks/*.sqlite
 postgres_data/
 .venv/
 venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
