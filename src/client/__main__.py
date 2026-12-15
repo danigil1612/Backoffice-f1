@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 
 from client.connection import ServerConnection
 from client.menu import run_menu
 from domain.errors import BadRequestError
+
+
+async def run_client(host: str, port: int) -> None:
+    async with ServerConnection(host, port) as connection:
+        await run_menu(connection)
 
 
 def main() -> None:
@@ -16,8 +22,7 @@ def main() -> None:
     arguments = parser.parse_args()
 
     try:
-        with ServerConnection(arguments.host, arguments.port) as connection:
-            run_menu(connection)
+        asyncio.run(run_client(arguments.host, arguments.port))
     except (OSError, BadRequestError) as error:
         print(f"Connection error: {error}")
     except (KeyboardInterrupt, EOFError):

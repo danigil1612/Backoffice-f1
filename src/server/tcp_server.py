@@ -1,53 +1,92 @@
-"""Blocking TCP server: it attends one client at a time."""
+"""Asynchronous TCP server: one task per client on a single event loop."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import os
-import socket
+from concurrent.futures import ThreadPoolExecutor
 
 from domain.errors import BadRequestError
 from protocol.messages import Response, encode
-from protocol.stream import read_line
+from protocol.stream import READER_LIMIT, MessageStream
 from server.router import Router
 
 logger = logging.getLogger(__name__)
 
+IDLE_TIMEOUT_SECONDS = 600
+DATABASE_THREADS = 5  # Same size as the SQLAlchemy connection pool
+
 
 class TcpServer:
     def __init__(self, host: str, port: int, router: Router) -> None:
+        self.host = host
+        self.port = port
         self.router = router
-        self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        if os.name == "posix":
-            # Allows restarting at once. On Windows this option would let two
-            # servers share the port, so it is not used there.
-            self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.listener.bind((host, port))
-        self.listener.listen()
-        self.address = self.listener.getsockname()
+        self._client_tasks: set[asyncio.Task] = set()
+        self._database_threads = ThreadPoolExecutor(DATABASE_THREADS)
 
-    def serve_forever(self) -> None:
-        logger.info("Listening on %s:%s", *self.address)
-        while True:
-            connection, address = self.listener.accept()  # Blocks
-            logger.info("Client connected: %s:%s", *address)
-            with connection:
-                try:
-                    self.handle_client(connection)
-                except OSError as error:
-                    logger.warning("Connection lost: %s", error)
-            logger.info("Client disconnected: %s:%s", *address)
+    async def start(self) -> None:
+        """Open the port. asyncio creates one task for each new client."""
+        self._server = await asyncio.start_server(
+            self.handle_client, self.host, self.port, limit=READER_LIMIT
+        )
+        self.address = self._server.sockets[0].getsockname()
+        logger.info("Listening on %s:%s", *self.address[:2])
 
-    def handle_client(self, connection: socket.socket) -> None:
-        """Answer requests until the client closes the connection."""
-        with connection.makefile("rb") as stream:
+    async def stop(self) -> None:
+        """Stop accepting clients and close the connections that are open."""
+        self._server.close()
+        for task in self._client_tasks:
+            task.cancel()
+        await asyncio.gather(*self._client_tasks, return_exceptions=True)
+        self._database_threads.shutdown()
+        logger.info("Server stopped")
+
+    async def serve_forever(self) -> None:
+        await self.start()
+        try:
             while True:
+                # Waking up every second lets Windows notice Ctrl+C.
+                await asyncio.sleep(1)
+        finally:
+            await self.stop()
+
+    async def handle_client(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        """Own one connection from the beginning to the end."""
+        address = "{}:{}".format(*writer.get_extra_info("peername"))
+        task = asyncio.current_task()
+        self._client_tasks.add(task)
+        stream = MessageStream(reader, writer)
+        logger.info("Client connected: %s (%s)", address, len(self._client_tasks))
+        try:
+            await self.answer_requests(stream)
+        except TimeoutError:
+            logger.info("Client timed out: %s", address)
+        except OSError as error:
+            logger.warning("Connection lost: %s (%s)", address, error)
+        finally:
+            self._client_tasks.discard(task)
+            await stream.close()
+            logger.info("Client disconnected: %s", address)
+
+    async def answer_requests(self, stream: MessageStream) -> None:
+        """Answer requests until the client closes the connection."""
+        loop = asyncio.get_running_loop()
+        while True:
+            async with asyncio.timeout(IDLE_TIMEOUT_SECONDS):
                 try:
-                    line = read_line(stream)  # Blocks
+                    line = await stream.read()
                 except BadRequestError as error:
                     # The next message cannot be located, so we disconnect.
-                    connection.sendall(encode(Response.failure(error)))
+                    await stream.write(encode(Response.failure(error)))
                     return
-                if line is None:
-                    return
-                connection.sendall(self.router.handle_line(line))
+            if line is None:
+                return
+            # SQLAlchemy blocks, so it runs in a thread, not in the event loop.
+            response = await loop.run_in_executor(
+                self._database_threads, self.router.handle_line, line
+            )
+            async with asyncio.timeout(IDLE_TIMEOUT_SECONDS):
+                await stream.write(response)

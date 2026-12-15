@@ -1,8 +1,8 @@
 # Formula 1 back office
 
 Client/server application to manage drivers, cars, tracks, races, tyres and race
-results. Both programs communicate with a JSON protocol over blocking TCP
-sockets.
+results. Both programs use asyncio and communicate with a JSON
+protocol over TCP, and the server attends many clients at the same time.
 
 ## Install
 
@@ -30,6 +30,13 @@ python -m client
 ```
 
 Both accept `--host` and `--port` (by default `127.0.0.1` and `5000`).
+
+With the server running, this script connects 20 clients at once while another
+one stays idle:
+
+```powershell
+python scripts/concurrent_clients.py 20
+```
 
 ## Tests
 

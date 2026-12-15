@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import logging
-import signal
 
 from server.persistence.repositories import UnitOfWork
 from server.router import create_router
@@ -18,12 +18,13 @@ def main() -> None:
     arguments = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    # On Windows a blocked accept() or recv() delays Python's own Ctrl+C
-    # handling, so the default action (end the process) is restored.
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
-
     server = TcpServer(arguments.host, arguments.port, create_router(UnitOfWork))
-    server.serve_forever()
+    try:
+        # The default Windows loop closes the port if a client resets the
+        # connection while it is being accepted. The selector loop does not.
+        asyncio.run(server.serve_forever(), loop_factory=asyncio.SelectorEventLoop)
+    except KeyboardInterrupt:
+        print("Bye!")
 
 
 if __name__ == "__main__":

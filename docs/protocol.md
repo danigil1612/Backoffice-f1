@@ -1,7 +1,8 @@
 # Communication protocol
 
 Custom JSON protocol over TCP. The client opens one connection, sends a request
-and waits for its response before sending the next one.
+and waits for its response before sending the next one. The server attends many
+connections at the same time.
 
 ## Framing
 
@@ -88,9 +89,9 @@ the ISO 8601 format, for example `2026-05-24`. The server generates `id`.
 | `UNKNOWN_OPERATION` | The operation does not exist |
 | `VALIDATION_ERROR` | Missing, unknown or invalid fields |
 | `NOT_FOUND` | There is no entity with that id |
-| `CONFLICT` | Duplicated value, or a related entity is missing or still in use |
+| `CONFLICT` | Duplicated value, related entity missing or in use, or entity deleted by another client at the same time |
 | `INTERNAL_ERROR` | Unexpected failure; the details are only in the server log |
 
 The connection stays open after an error, except when a message is too long:
 the server tries to answer `BAD_REQUEST` and disconnects, because it cannot know where
-the next message starts.
+the next message starts. A client that is idle for 10 minutes is disconnected too.

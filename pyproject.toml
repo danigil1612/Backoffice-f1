@@ -1,10 +1,10 @@
 [project]
 name = "f1-back-office"
-version = "2.0.0"
+version = "3.0.0"
 description = "Formula 1 back-office client/server application"
 authors = [{ name = "Dani" }]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "SQLAlchemy>=2.0",
     "alembic>=1.13",

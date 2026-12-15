@@ -1,5 +1,6 @@
+import asyncio
 import datetime as dt
-import io
+from unittest.mock import Mock
 
 import pytest
 
@@ -12,7 +13,7 @@ from protocol.messages import (
     decode_response,
     encode,
 )
-from protocol.stream import read_line
+from protocol.stream import READER_LIMIT, MessageStream
 
 
 def test_request_round_trip():
@@ -51,13 +52,24 @@ def test_invalid_requests(line):
         decode_request(line)
 
 
-def test_read_line_separates_messages():
-    stream = io.BytesIO(b"one\ntwo\nincomplete")
-    assert read_line(stream) == b"one\n"
-    assert read_line(stream) == b"two\n"
-    assert read_line(stream) is None
+def read_messages(content: bytes, count: int) -> list[bytes | None]:
+    async def read():
+        reader = asyncio.StreamReader(limit=READER_LIMIT)
+        reader.feed_data(content)
+        reader.feed_eof()
+        stream = MessageStream(reader, Mock())
+        return [await stream.read() for _ in range(count)]
+
+    return asyncio.run(read())
 
 
-def test_read_line_rejects_long_messages():
+def test_stream_separates_messages():
+    messages = read_messages(b"one\ntwo\nincomplete", 3)
+    assert messages == [b"one\n", b"two\n", None]
+
+
+def test_stream_limits_the_message_size():
+    longest = b"x" * (MAX_MESSAGE_BYTES - 1) + b"\n"
+    assert read_messages(longest, 1) == [longest]
     with pytest.raises(BadRequestError):
-        read_line(io.BytesIO(b"x" * (MAX_MESSAGE_BYTES + 1) + b"\n"))
+        read_messages(b"x" + longest, 1)
