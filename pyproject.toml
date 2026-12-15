@@ -1,6 +1,6 @@
 [project]
 name = "f1-back-office"
-version = "3.0.0"
+version = "4.0.0"
 description = "Formula 1 back-office client/server application"
 authors = [{ name = "Dani" }]
 readme = "README.md"
@@ -10,6 +10,7 @@ dependencies = [
     "alembic>=1.13",
     "python-dotenv>=1.0",
     "psycopg[binary]>=3.1",
+    "cryptography>=43.0",
 ]
 
 [project.optional-dependencies]

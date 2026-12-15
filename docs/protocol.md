@@ -4,12 +4,15 @@ Custom JSON protocol over TCP. The client opens one connection, sends a request
 and waits for its response before sending the next one. The server attends many
 connections at the same time.
 
+The messages described here travel encrypted, after the session establishment
+explained in [Secure communication](security.md).
+
 ## Framing
 
 TCP is a byte stream without message boundaries, so every message is **one JSON
 object in one line, UTF-8, ended with `\n`**. JSON escapes the line breaks inside
 texts, so the delimiter can never appear in the content. A message can have at
-most 524,288 bytes (512 KiB), including the final `\n`.
+most 524,288 bytes (512 KiB), encrypted and including the final `\n`.
 
 ## Request
 
@@ -66,6 +69,12 @@ Only for race results:
 | `race_result.add_tyre_usage` | `{"data": {...}}` | The created tyre usage |
 | `race_result.list_tyre_usages` | `{"id": 1}` | Tyre usages of one result |
 
+Session establishment, only as the first message and without encryption:
+
+| Operation | Payload | Result |
+|---|---|---|
+| `session.open` | `{"certificate": "<PEM>", "challenge": "<random hex>"}` | `{"certificate": "<PEM>", "encrypted_key": "<base64>", "signature": "<base64>"}` |
+
 ## Entity fields
 
 `*` marks a required field. Integers go from 1 to 2147483647 and dates use
@@ -90,8 +99,12 @@ the ISO 8601 format, for example `2026-05-24`. The server generates `id`.
 | `VALIDATION_ERROR` | Missing, unknown or invalid fields |
 | `NOT_FOUND` | There is no entity with that id |
 | `CONFLICT` | Duplicated value, related entity missing or in use, or entity deleted by another client at the same time |
+| `SECURITY_ERROR` | Authentication failed; the server disconnects |
 | `INTERNAL_ERROR` | Unexpected failure; the details are only in the server log |
 
-The connection stays open after an error, except when a message is too long:
+The connection is closed without an answer if an encrypted message was altered,
+repeated or not encrypted, and also after a failed session establishment.
+
+In any other case it stays open after an error, except when a message is too long:
 the server tries to answer `BAD_REQUEST` and disconnects, because it cannot know where
 the next message starts. A client that is idle for 10 minutes is disconnected too.

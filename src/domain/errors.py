@@ -29,3 +29,9 @@ class ConflictError(BackOfficeError):
     """The database rejected the change (duplicate or related rows)."""
 
     code = "CONFLICT"
+
+
+class SecurityError(BackOfficeError):
+    """Authentication failed or a message was altered."""
+
+    code = "SECURITY_ERROR"

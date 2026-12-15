@@ -6,22 +6,29 @@ import asyncio
 import logging
 from concurrent.futures import ThreadPoolExecutor
 
-from domain.errors import BadRequestError
+from domain.errors import BackOfficeError, BadRequestError
 from protocol.messages import Response, encode
 from protocol.stream import READER_LIMIT, MessageStream
+from security.credentials import Credentials
+from security.handshake import accept_session
+from security.secure_stream import SecureStream
 from server.router import Router
 
 logger = logging.getLogger(__name__)
 
+HANDSHAKE_TIMEOUT_SECONDS = 10
 IDLE_TIMEOUT_SECONDS = 600
 DATABASE_THREADS = 5  # Same size as the SQLAlchemy connection pool
 
 
 class TcpServer:
-    def __init__(self, host: str, port: int, router: Router) -> None:
+    def __init__(
+        self, host: str, port: int, router: Router, credentials: Credentials
+    ) -> None:
         self.host = host
         self.port = port
         self.router = router
+        self.credentials = credentials
         self._client_tasks: set[asyncio.Task] = set()
         self._database_threads = ThreadPoolExecutor(DATABASE_THREADS)
 
@@ -61,7 +68,12 @@ class TcpServer:
         stream = MessageStream(reader, writer)
         logger.info("Client connected: %s (%s)", address, len(self._client_tasks))
         try:
-            await self.answer_requests(stream)
+            async with asyncio.timeout(HANDSHAKE_TIMEOUT_SECONDS):
+                secure_stream, name = await accept_session(stream, self.credentials)
+            logger.info("Certificate accepted: %s is %s", address, name)
+            await self.answer_requests(secure_stream)
+        except BackOfficeError as error:
+            logger.warning("Client rejected: %s (%s)", address, error)
         except TimeoutError:
             logger.info("Client timed out: %s", address)
         except OSError as error:
@@ -71,7 +83,7 @@ class TcpServer:
             await stream.close()
             logger.info("Client disconnected: %s", address)
 
-    async def answer_requests(self, stream: MessageStream) -> None:
+    async def answer_requests(self, stream: SecureStream) -> None:
         """Answer requests until the client closes the connection."""
         loop = asyncio.get_running_loop()
         while True:
