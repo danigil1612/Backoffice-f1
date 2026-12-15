@@ -1,13 +1,13 @@
-"""Client side of the protocol over a blocking TCP socket."""
+"""Client side of the protocol over an asynchronous TCP connection."""
 
 from __future__ import annotations
 
+import asyncio
 import itertools
-import socket
 from typing import Any, Self
 
 from protocol.messages import Request, decode_response, encode
-from protocol.stream import read_line
+from protocol.stream import READER_LIMIT, MessageStream
 
 
 class ServerError(Exception):
@@ -16,22 +16,25 @@ class ServerError(Exception):
 
 class ServerConnection:
     def __init__(self, host: str, port: int) -> None:
-        self._socket = socket.create_connection((host, port))
-        self._stream = self._socket.makefile("rb")
+        self.host = host
+        self.port = port
         self._request_ids = itertools.count(1)
 
-    def __enter__(self) -> Self:
+    async def __aenter__(self) -> Self:
+        reader, writer = await asyncio.open_connection(
+            self.host, self.port, limit=READER_LIMIT
+        )
+        self._stream = MessageStream(reader, writer)
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback) -> None:
-        self._stream.close()
-        self._socket.close()
+    async def __aexit__(self, exc_type, exc_value, traceback) -> None:
+        await self._stream.close()
 
-    def send(self, operation: str, payload: dict[str, Any]) -> Any:
+    async def send(self, operation: str, payload: dict[str, Any]) -> Any:
         """Send one request, wait for its response and return the data."""
         request = Request(operation, payload, next(self._request_ids))
-        self._socket.sendall(encode(request))
-        line = read_line(self._stream)  # Blocks
+        await self._stream.write(encode(request))
+        line = await self._stream.read()
         if line is None:
             raise ConnectionError("The server closed the connection")
         response = decode_response(line)
