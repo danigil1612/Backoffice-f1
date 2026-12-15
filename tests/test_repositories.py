@@ -3,9 +3,9 @@
 import datetime as dt
 
 import pytest
-from sqlalchemy.exc import IntegrityError
 
-from domain.models import Driver, Race, RaceResult, Track, Tyre, TyreUsage
+from domain.errors import ConflictError
+from server.persistence.models import Driver, Race, RaceResult, Track, Tyre, TyreUsage
 
 
 def make_driver(number: int = 14) -> Driver:
@@ -41,10 +41,9 @@ def test_changes_without_commit_are_discarded(unit_of_work_factory):
 
 
 def test_driver_number_is_unique(unit_of_work_factory):
-    with unit_of_work_factory() as uow:
+    with pytest.raises(ConflictError), unit_of_work_factory() as uow:
         uow.drivers.add(make_driver())
-        with pytest.raises(IntegrityError):
-            uow.drivers.add(make_driver())
+        uow.drivers.add(make_driver())
 
 
 def test_podium_and_tyre_usage(unit_of_work_factory):

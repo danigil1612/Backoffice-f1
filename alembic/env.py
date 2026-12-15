@@ -12,9 +12,9 @@ SRC = PROJECT_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from domain import models  # noqa: E402,F401
-from domain.config import DB_URL  # noqa: E402
-from domain.db import Base  # noqa: E402
+from server.persistence import models  # noqa: E402,F401
+from server.persistence.config import DB_URL  # noqa: E402
+from server.persistence.db import Base  # noqa: E402
 
 config = context.config
 config.set_main_option("sqlalchemy.url", DB_URL)

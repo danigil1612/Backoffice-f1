@@ -1,21 +1,35 @@
 # Formula 1 back office
 
-Console application to manage drivers, cars, tracks, races, tyres and race
-results. The user interface, the operations and the database access run in the
-same process.
+Client/server application to manage drivers, cars, tracks, races, tyres and race
+results. Both programs communicate with a JSON protocol over blocking TCP
+sockets.
 
-## Run
+## Install
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
 alembic upgrade head
-python -m console
 ```
 
-SQLite (`f1_test.db`) is used by default. Copy `.env.example` to `.env` to use
-PostgreSQL.
+SQLite (`f1_test.db`) is used by default. To use PostgreSQL, copy
+`.env.example` to `.env`, set `ENVIRONMENT=development` and fill in
+`DB_URL_DEVELOPMENT`.
+
+## Run
+
+Use one terminal for each program:
+
+```powershell
+python -m server
+```
+
+```powershell
+python -m client
+```
+
+Both accept `--host` and `--port` (by default `127.0.0.1` and `5000`).
 
 ## Tests
 
@@ -23,11 +37,7 @@ PostgreSQL.
 pytest
 ```
 
-## Structure
+## Documentation
 
-| Path | Responsibility |
-|---|---|
-| `src/console` | Menu and operations |
-| `src/domain/models.py` | SQLAlchemy models |
-| `src/domain/repositories.py` | Repositories and Unit of Work |
-| `alembic` | Database migrations |
+- [Architecture](docs/architecture.md)
+- [Protocol](docs/protocol.md)
