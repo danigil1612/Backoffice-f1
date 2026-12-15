@@ -1,7 +1,8 @@
 # Communication protocol
 
 Custom JSON protocol over TCP. The client opens one connection, sends a request
-and waits for its response before sending the next one.
+and waits for its response before sending the next one. The server attends many
+connections at the same time.
 
 ## Framing
 
@@ -93,4 +94,4 @@ the ISO 8601 format, for example `2026-05-24`. The server generates `id`.
 
 The connection stays open after an error, except when a message is too long:
 the server tries to answer `BAD_REQUEST` and disconnects, because it cannot know where
-the next message starts.
+the next message starts. A client that is idle for 10 minutes is disconnected too.
