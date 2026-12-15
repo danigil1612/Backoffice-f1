@@ -2,10 +2,11 @@
 
 ```mermaid
 flowchart LR
-    C1[Client 1] <--> Loop
-    C2[Client 2] <--> Loop
-    C3[Client N] <--> Loop
+    C1[Client 1] <-- "AES-GCM" --> Security
+    C2[Client 2] <-- "AES-GCM" --> Security
+    C3[Client N] <-- "AES-GCM" --> Security
     subgraph Server process
+        Security["security<br/>handshake and encryption"] <--> Loop
         Loop["Event loop<br/>tcp_server.py<br/>one task per client"]
         Loop -- "received line" --> Threads
         Threads -- "response line" --> Loop
@@ -18,12 +19,17 @@ flowchart LR
 ```
 
 `domain` (entities, validation and errors) and `protocol` (messages and framing)
-are shared by both programs and depend on no external library. SQLAlchemy is
+are shared by both programs and depend on no external library. `security` is also
+shared and is the only package that uses `cryptography`. SQLAlchemy is
 imported only inside `server/persistence`.
 
 | Module | Responsibility |
 |---|---|
 | `protocol/stream` | Read, write and close: complete messages over asyncio streams |
+| `security/credentials` | Load the own credentials and validate certificates |
+| `security/handshake` | Authenticate both sides and share the AES key |
+| `security/secure_stream` | Same interface as `protocol/stream`, with encryption |
+| `security/authority` | Create the CA and issue certificates |
 | `server/tcp_server` | Connections: one task per client, timeouts and shutdown |
 | `server/router` | Bytes to request, request to service, result to response |
 | `server/services` | Validation, business operations and transactions |
@@ -31,11 +37,11 @@ imported only inside `server/persistence`.
 | `client/menu` | User interface; `input()` runs in a thread because it blocks |
 | `client/connection` | Sends one request and waits for its response |
 
-## Changes from v2.0.0
+## Changes from v3.0.0
 
-The network layer (`protocol/stream`, `server/tcp_server`, `client`) is now
-asynchronous. The message format, router, services and domain are the same. In
-the persistence layer, only the handling of simultaneous writes was adjusted.
+The new `security` package was added between the network and the router. The
+router, services, validation and persistence are the same. See
+[Secure communication](security.md).
 
 ## Database access
 
@@ -62,10 +68,12 @@ free.
 ## Connection lifecycle
 
 1. `asyncio.start_server()` accepts the connection and creates its task.
-2. The task reads a message, processes it and writes the response, in a loop.
-3. The loop ends when the client disconnects, sends a message that is too long,
-   loses the connection or is idle for 10 minutes.
-4. `finally` always closes the connection, whatever the reason.
+2. The task authenticates the client, who has 10 seconds to complete the
+   handshake.
+3. It reads a message, processes it and writes the response, in a loop.
+4. The loop ends when the client disconnects, sends a message that is too long or
+   altered, loses the connection or is idle for 10 minutes.
+5. `finally` always closes the connection, whatever the reason.
 
 An error in one client ends only its own task. When the server stops (Ctrl+C),
 it stops accepting clients and cancels their tasks.
