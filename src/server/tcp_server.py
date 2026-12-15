@@ -31,7 +31,7 @@ class TcpServer:
             self.handle_client, self.host, self.port, limit=READER_LIMIT
         )
         self.address = self._server.sockets[0].getsockname()
-        logger.info("Listening on %s:%s", *self.address)
+        logger.info("Listening on %s:%s", *self.address[:2])
 
     async def stop(self) -> None:
         """Stop accepting clients and close the connections that are open."""
@@ -45,7 +45,9 @@ class TcpServer:
     async def serve_forever(self) -> None:
         await self.start()
         try:
-            await asyncio.Event().wait()  # Never set: ends when cancelled
+            while True:
+                # Waking up every second lets Windows notice Ctrl+C.
+                await asyncio.sleep(1)
         finally:
             await self.stop()
 

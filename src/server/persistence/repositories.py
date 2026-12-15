@@ -8,6 +8,7 @@ from typing import Any, Generic, Self, TypeVar
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from domain.errors import ConflictError
 
@@ -117,10 +118,11 @@ class UnitOfWork:
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         # Closing a session discards everything that was not committed.
         self.session.close()
-        if isinstance(exc_value, IntegrityError):
+        if isinstance(exc_value, (IntegrityError, StaleDataError)):
             # The service layer must not depend on SQLAlchemy exceptions.
             raise ConflictError(
-                "Duplicated value, or a related entity is missing or still in use"
+                "Duplicated value, related entity missing or in use, "
+                "or entity deleted by another client"
             ) from exc_value
 
     def commit(self) -> None:

@@ -89,7 +89,7 @@ the ISO 8601 format, for example `2026-05-24`. The server generates `id`.
 | `UNKNOWN_OPERATION` | The operation does not exist |
 | `VALIDATION_ERROR` | Missing, unknown or invalid fields |
 | `NOT_FOUND` | There is no entity with that id |
-| `CONFLICT` | Duplicated value, or a related entity is missing or still in use |
+| `CONFLICT` | Duplicated value, related entity missing or in use, or entity deleted by another client at the same time |
 | `INTERNAL_ERROR` | Unexpected failure; the details are only in the server log |
 
 The connection stays open after an error, except when a message is too long:

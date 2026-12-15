@@ -20,7 +20,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     server = TcpServer(arguments.host, arguments.port, create_router(UnitOfWork))
     try:
-        asyncio.run(server.serve_forever())
+        # The default Windows loop closes the port if a client resets the
+        # connection while it is being accepted. The selector loop does not.
+        asyncio.run(server.serve_forever(), loop_factory=asyncio.SelectorEventLoop)
     except KeyboardInterrupt:
         print("Bye!")
 

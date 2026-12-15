@@ -33,8 +33,9 @@ imported only inside `server/persistence`.
 
 ## Changes from v2.0.0
 
-Only the network layer changed. The protocol, router, services, domain and
-persistence are the same.
+The network layer (`protocol/stream`, `server/tcp_server`, `client`) is now
+asynchronous. The message format, router, services and domain are the same. In
+the persistence layer, only the handling of simultaneous writes was adjusted.
 
 ## Database access
 
@@ -52,7 +53,7 @@ Measured with 20 clients and a simulated query of 100 ms:
 The pool has 5 threads because the SQLAlchemy connection pool also keeps 5
 connections; extra requests wait in the queue of the executor. Every operation
 creates its own Unit of Work, so threads never share a session. SQLite allows
-only one writer at a time, and the others wait for up to 5 seconds.
+only one writer at a time, and the others wait for up to 30 seconds.
 
 Asynchronous SQLAlchemy was not adopted: it would need another driver and
 changes in services and repositories, and the pool already keeps the event loop
@@ -67,4 +68,9 @@ free.
 4. `finally` always closes the connection, whatever the reason.
 
 An error in one client ends only its own task. When the server stops (Ctrl+C),
-it stops accepting clients, cancels their tasks and waits until they close.
+it stops accepting clients and cancels their tasks.
+
+The server uses `SelectorEventLoop`. The default loop on Windows stops accepting
+clients when one of them resets the connection while it is being accepted. The
+selector loop is limited to about 500 simultaneous connections on Windows, which
+is enough for this application.

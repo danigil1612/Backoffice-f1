@@ -11,11 +11,12 @@ engine = create_engine(DB_URL)
 
 
 @event.listens_for(engine, "connect")
-def enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
-    """SQLite ignores foreign keys unless each connection enables them."""
+def configure_sqlite(dbapi_connection, _connection_record) -> None:
+    """Enable foreign keys and wait up to 30 s if another thread is writing."""
     if engine.dialect.name == "sqlite":
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=30000")
         cursor.close()
 
 
