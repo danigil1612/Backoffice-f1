@@ -5,8 +5,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from domain.db import Base
-from domain.repositories import UnitOfWork
+from server.persistence.db import Base
+from server.persistence.repositories import UnitOfWork
 
 
 @pytest.fixture

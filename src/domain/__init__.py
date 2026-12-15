@@ -1,1 +1,1 @@
-"""Persistence layer of the Formula 1 back office."""
+"""Business entities and errors, independent from any technology."""

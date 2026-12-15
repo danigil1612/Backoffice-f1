@@ -6,7 +6,10 @@ from collections.abc import Sequence
 from typing import Any, Generic, Self, TypeVar
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+from domain.errors import ConflictError
 
 from .abstract_repository import AbstractRepository
 from .db import Base, SessionLocal
@@ -114,6 +117,11 @@ class UnitOfWork:
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         # Closing a session discards everything that was not committed.
         self.session.close()
+        if isinstance(exc_value, IntegrityError):
+            # The service layer must not depend on SQLAlchemy exceptions.
+            raise ConflictError(
+                "The value already exists or a related entity prevents the change"
+            ) from exc_value
 
     def commit(self) -> None:
         self.session.commit()
